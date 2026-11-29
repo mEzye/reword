@@ -15,19 +15,16 @@ Reword перетворює українське мовлення на текс�
 
 Reword доступний для Windows x64. Версій для macOS і Linux наразі немає.
 
-Поточну версію з диктуванням потрібно зібрати з коду. Старі збірки на [сторінці релізів](https://github.com/mEzye/reword/releases) містять лише інтерфейс.
-
-Для збірки потрібні Git, Rust із Cargo та компілятор C++ для Windows.
+1. Завантажте [Reword для Windows x64](https://github.com/mEzye/reword/releases/download/v0.3.4/Reword-Windows-x64-v0.3.4.zip) і розпакуйте архів у папку, де має зберігатися програма.
+2. Відкрийте PowerShell у цій папці та завантажте мовну модель:
 
 ```powershell
-git clone https://github.com/mEzye/reword.git
-cd reword
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-speech.ps1
-.\Reword.exe
 ```
 
-Скрипт `setup-speech.ps1` завантажує мовну модель приблизно на 740 МБ і компоненти для розпізнавання. Це потрібно зробити один раз. Початковий режим використовує процесор.
+3. Запустіть `Reword.exe`.
+
+Модель займає приблизно 740 МБ і завантажується один раз. CPU-рушій уже входить до архіву; скрипт також може завантажити його повторно. Початковий режим використовує процесор. Оновлення доступні на [сторінці релізів](https://github.com/mEzye/reword/releases).
 
 ## Диктування
 
@@ -52,9 +49,19 @@ Reword записує мікрофон лише під час утримання
 
 Інструкції для [налаштування NVIDIA та окремого сервера](SPEECH.md).
 
+Усі дані зберігаються в папці Reword: налаштування — у `config`, журнали — у `logs`, службові файли — у `runtime`. Кожен із двох журналів обмежений 1 МіБ. Налаштування старих версій із папки біля exe переносяться в `config` автоматично.
+
 ## Для розробників
 
 Застосунок написаний на Rust і Slint. `build.ps1` створює `Reword.exe` у корені проєкту. Для збірки з повною оптимізацією використовуйте параметр `-ReleaseBuild`.
+
+Потрібні Git, Rust із Cargo та компілятор C++ для Windows.
+
+```powershell
+git clone https://github.com/mEzye/reword.git
+cd reword
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+```
 
 ```powershell
 cargo test --locked --profile fast

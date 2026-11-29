@@ -37,14 +37,7 @@ pub fn worker_renderer() -> Option<Renderer> {
 }
 
 pub fn directory() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    Ok(std::env::var_os("REWORD_CONFIG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or(
-            std::env::current_exe()?
-                .parent()
-                .ok_or("No executable directory")?
-                .to_path_buf(),
-        ))
+    Ok(crate::runtime::config_dir()?)
 }
 
 pub fn mark_ready() -> std::io::Result<()> {

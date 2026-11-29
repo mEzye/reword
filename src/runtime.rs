@@ -14,22 +14,88 @@ pub fn data_dir() -> PathBuf {
     if let Some(path) = std::env::var_os("REWORD_DATA_DIR") {
         return path.into();
     }
-    #[cfg(windows)]
-    if let Some(path) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(path).join("Reword");
+    executable_dir().expect("Cannot locate Reword executable directory")
+}
+
+pub fn executable_dir() -> io::Result<PathBuf> {
+    let executable = std::env::current_exe()?;
+    executable
+        .parent()
+        .map(Path::to_path_buf)
+        .ok_or_else(|| io::Error::other("No executable directory"))
+}
+
+pub fn config_dir() -> io::Result<PathBuf> {
+    match std::env::var_os("REWORD_CONFIG_DIR") {
+        Some(path) => Ok(path.into()),
+        None => Ok(default_config_dir(&executable_dir()?)),
     }
-    #[cfg(target_os = "macos")]
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join("Library/Application Support/Reword");
+}
+
+fn default_config_dir(executable_dir: &Path) -> PathBuf {
+    executable_dir.join("config")
+}
+
+pub fn prepare_config() -> io::Result<PathBuf> {
+    let config = config_dir()?;
+    fs::create_dir_all(&config)?;
+    if std::env::var_os("REWORD_CONFIG_DIR").is_none() {
+        let scope = scope(&config)?;
+        let _gate = gate(&scope)?;
+        migrate_known(&executable_dir()?, &config)?;
     }
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    if let Some(path) = std::env::var_os("XDG_DATA_HOME") {
-        return PathBuf::from(path).join("reword");
+    Ok(config)
+}
+
+fn migrate_known(source: &Path, destination: &Path) -> io::Result<()> {
+    for name in [
+        "colors.ini",
+        "palettes.ini",
+        "animation.ini",
+        "hotkeys.ini",
+        "speech.ini",
+        "speech-server.token",
+    ] {
+        let from = source.join(name);
+        let to = destination.join(name);
+        let mut input = match File::open(&from) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                return Err(io::Error::new(
+                    error.kind(),
+                    format!("Cannot migrate {name}: {error}"),
+                ));
+            }
+        };
+        let mut output = match OpenOptions::new().write(true).create_new(true).open(&to) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(io::Error::new(
+                    error.kind(),
+                    format!("Cannot migrate {name}: {error}"),
+                ));
+            }
+        };
+        if let Err(error) = io::copy(&mut input, &mut output).and_then(|_| output.sync_all()) {
+            drop(output);
+            let _ = fs::remove_file(&to);
+            return Err(io::Error::new(
+                error.kind(),
+                format!("Cannot migrate {name}: {error}"),
+            ));
+        }
+        drop(output);
+        drop(input);
+        fs::remove_file(&from).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("Cannot finish migration of {name}: {error}"),
+            )
+        })?;
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join(".local/share/reword");
-    }
-    std::env::temp_dir().join("Reword")
+    Ok(())
 }
 
 pub fn log_path(speech: bool) -> PathBuf {
@@ -325,6 +391,36 @@ mod tests {
         ));
         fs::create_dir(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn portable_migration_preserves_existing_destination_and_unknown_files() {
+        let root = temporary();
+        let config = default_config_dir(&root);
+        fs::create_dir(&config).unwrap();
+        fs::write(root.join("colors.ini"), "old colors").unwrap();
+        fs::write(root.join("speech-server.token"), "old token").unwrap();
+        fs::write(root.join("hotkeys.ini"), "old binding").unwrap();
+        fs::write(config.join("hotkeys.ini"), "new binding").unwrap();
+        fs::write(root.join("unrelated.ini"), "keep").unwrap();
+        migrate_known(&root, &config).unwrap();
+        assert_eq!(
+            fs::read_to_string(config.join("colors.ini")).unwrap(),
+            "old colors"
+        );
+        assert_eq!(
+            fs::read_to_string(config.join("speech-server.token")).unwrap(),
+            "old token"
+        );
+        assert!(!root.join("colors.ini").exists());
+        assert!(!root.join("speech-server.token").exists());
+        assert_eq!(
+            fs::read_to_string(config.join("hotkeys.ini")).unwrap(),
+            "new binding"
+        );
+        assert!(root.join("hotkeys.ini").exists());
+        assert!(root.join("unrelated.ini").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

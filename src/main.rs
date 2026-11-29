@@ -616,14 +616,7 @@ impl App {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
-    let directory = std::env::var_os("REWORD_CONFIG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or(
-            std::env::current_exe()?
-                .parent()
-                .ok_or("No executable directory")?
-                .to_path_buf(),
-        );
+    let directory = launcher::directory()?;
     fs::create_dir_all(&directory)?;
     let lock = OpenOptions::new()
         .create(true)
@@ -1134,11 +1127,13 @@ fn worker_main() {
 }
 
 fn main() {
-    let config = launcher::directory().unwrap_or_else(|_| std::env::temp_dir());
-    if let Err(error) = fs::create_dir_all(&config) {
-        eprintln!("Config directory: {error}");
-        std::process::exit(1);
-    }
+    let config = match runtime::prepare_config() {
+        Ok(config) => config,
+        Err(error) => {
+            platform::show_startup_error(&format!("Не вдалося підготувати налаштування: {error}"));
+            std::process::exit(1);
+        }
+    };
     let session = match runtime::Session::start(&config) {
         Ok(session) => session,
         Err(error) => {

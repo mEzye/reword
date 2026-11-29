@@ -567,7 +567,11 @@ impl Drop for Client {
 }
 
 pub fn transcribe_file(path: &Path, base: &Path) -> Result<serde_json::Value, String> {
-    let settings = Settings::load(&base.join("speech.ini"));
+    let settings = Settings::load(
+        &crate::runtime::config_dir()
+            .map_err(|e| e.to_string())?
+            .join("speech.ini"),
+    );
     let samples = audio::read_wav(&fs::read(path).map_err(|e| e.to_string())?)?;
     let mut client = Client::new(settings, base.into(), Arc::new(AtomicBool::new(false)));
     let start = Instant::now();
@@ -580,7 +584,11 @@ pub fn transcribe_file(path: &Path, base: &Path) -> Result<serde_json::Value, St
 /// Feed a WAV at microphone speed through the same coalescing/phrase decoder.
 /// This exercises live inference without injecting text or using a microphone.
 pub fn transcribe_stream_file(path: &Path, base: &Path) -> Result<serde_json::Value, String> {
-    let mut settings = Settings::load(&base.join("speech.ini"));
+    let mut settings = Settings::load(
+        &crate::runtime::config_dir()
+            .map_err(|e| e.to_string())?
+            .join("speech.ini"),
+    );
     if let Some(device) =
         std::env::args().find_map(|arg| arg.strip_prefix("--device=").map(str::to_owned))
     {

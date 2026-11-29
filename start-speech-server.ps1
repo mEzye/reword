@@ -4,7 +4,7 @@ param(
     [ValidateRange(1,32)][int]$Threads = 2
 )
 $ErrorActionPreference = 'Stop'
-$data = if ($env:REWORD_DATA_DIR) { $env:REWORD_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'Reword' }
+$data = if ($env:REWORD_DATA_DIR) { $env:REWORD_DATA_DIR } else { $PSScriptRoot }
 $log = Join-Path $data 'logs\speech.log'
 $offset = if (Test-Path -LiteralPath $log) { (Get-Item -LiteralPath $log).Length } else { 0 }
 $server = Start-Process -FilePath (Join-Path $PSScriptRoot 'Reword.exe') -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru -ArgumentList @('--speech-server',"--listen=$Listen","--device=$Device","--threads=$Threads")

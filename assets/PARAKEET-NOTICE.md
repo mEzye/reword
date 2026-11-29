@@ -13,4 +13,4 @@ Credit: Yuri Ihnatov, fine-tuned from NVIDIA Parakeet TDT 0.6B v3. Converted to 
 
 Native inference uses transcribe.cpp 0.4.2, https://github.com/handy-computer/transcribe.cpp (MIT). The downloaded native bundle retains its `licenses` directory, including the ggml and vendored-component notices.
 
-Models and native inference files are downloaded separately, not committed to the Reword repository. `setup-speech.ps1` pins versions and verifies SHA-256 hashes.
+The Windows release archive includes the CPU native runtime and its license notices. Model weights are downloaded separately. Models and native inference files are not committed to the Reword repository. `setup-speech.ps1` pins download versions and verifies SHA-256 hashes.

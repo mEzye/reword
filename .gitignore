@@ -19,5 +19,8 @@
 /models/
 /.speech-*
 /speech-server.token
+/config/
+/logs/
+/runtime/
 /.env
 /.env.*

@@ -63,7 +63,11 @@ pub fn run() -> Result<(), String> {
         .unwrap_or(2);
     let token_path = argument("--token-file")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| base.join("speech-server.token"));
+        .unwrap_or(
+            crate::runtime::config_dir()
+                .map_err(|e| e.to_string())?
+                .join("speech-server.token"),
+        );
     let token = match fs::read_to_string(&token_path) {
         Ok(token) if !token.trim().is_empty() => token.trim().to_owned(),
         _ => {
