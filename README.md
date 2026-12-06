@@ -1,63 +1,65 @@
 # Reword
 
-Reword перетворює українське мовлення на текст і вводить його в програму, у якій ви працюєте. Утримуйте Ctrl+Alt+H і диктуйте. Слова з'являються під час мовлення, а після відпускання клавіш Reword дописує останній фрагмент.
+Reword turns spoken Ukrainian into text and types it into the app you are working in. Hold Ctrl+Alt+H and dictate. Words appear while you speak, and the last fragment is typed when the keys are released.
 
-![Диктування в Codex CLI через Reword](assets/demo.gif)
+![Dictating into Codex CLI with Reword](assets/demo.gif)
 
-## Можливості
+## Features
 
-- Локальне диктування без інтернету після завантаження мовної моделі. Аудіо залишається на вашому комп'ютері.
-- Розпізнавання на процесорі або з прискоренням на сумісній відеокарті NVIDIA.
-- Підключення кількох комп'ютерів до одного сервера розпізнавання. Клієнтам не потрібно завантажувати модель.
-- Можна змінити клавіші для диктування й оформлення панелі.
+- Local dictation with no internet connection once the speech model is downloaded. Audio never leaves the computer.
+- Recognition on the CPU or accelerated on a compatible NVIDIA GPU.
+- Several computers can share one recognition server, so clients don't need the model.
+- Configurable dictation hotkey and panel appearance.
 
-Для локального диктування не потрібні обліковий запис чи підписка.
+Local dictation needs no account or subscription.
 
-## Встановлення
+The interface is in Ukrainian. Labels below are given in English with the original in parentheses.
 
-Reword доступний для Windows x64. Версій для macOS і Linux наразі немає.
+## Installation
 
-1. Завантажте [Reword для Windows x64](https://github.com/mEzye/reword/releases/download/v0.3.4/Reword-Windows-x64-v0.3.4.zip) і розпакуйте архів у папку, де має зберігатися програма.
-2. Відкрийте PowerShell у цій папці та завантажте мовну модель:
+Reword is available for Windows x64. There are no macOS or Linux builds yet.
+
+1. Download [Reword for Windows x64](https://github.com/mEzye/reword/releases/download/v0.3.4/Reword-Windows-x64-v0.3.4.zip) and extract the archive to the folder where the app should live.
+2. Open PowerShell in that folder and download the speech model:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-speech.ps1
 ```
 
-3. Запустіть `Reword.exe`.
+3. Run `Reword.exe`.
 
-Модель займає приблизно 740 МБ і завантажується один раз. CPU-рушій уже входить до архіву; скрипт також може завантажити його повторно. Початковий режим використовує процесор. Оновлення доступні на [сторінці релізів](https://github.com/mEzye/reword/releases).
+The model is about 740 MB and is downloaded once. The CPU engine is already included in the archive; the script can download it again if needed. Recognition runs on the CPU by default. Updates are published on the [releases page](https://github.com/mEzye/reword/releases).
 
-## Диктування
+## Dictation
 
-1. Відкрийте програму й поставте курсор у поле, куди потрібно ввести текст.
-2. Утримуйте Ctrl+Alt+H і говоріть.
-3. Відпустіть клавіші, коли закінчите.
+1. Open the target app and put the cursor where the text should go.
+2. Hold Ctrl+Alt+H and speak.
+3. Release the keys when done.
 
-Reword записує мікрофон лише під час утримання клавіш. Розпізнавання має затримку, яка залежить від обладнання. Тривалість однієї диктовки обмежена десятьма хвилинами.
+Reword records the microphone only while the keys are held. Recognition latency depends on the hardware. A single dictation is limited to ten minutes.
 
-Якщо перейти до іншого вікна під час диктування, Reword припинить вводити текст. Повний результат можна скопіювати з поля "Останній результат" у налаштуваннях.
+If you switch to another window during dictation, Reword stops typing. The full result can be copied from the "Last result" (Останній результат) field in the settings.
 
-Щоб вводити текст у програму, запущену від адміністратора, запускайте Reword з такими самими правами.
+To type into an app running as administrator, run Reword with the same privileges.
 
-## Налаштування
+## Settings
 
-Натисніть на іконку Reword біля годинника й відкрийте "Налаштування".
+Click the Reword icon in the system tray and open "Settings" (Налаштування).
 
-- У розділі "Диктування" виберіть розпізнавання на цьому комп'ютері або підключення до сервера.
-- У розділі "Гарячі клавіші" задайте свою комбінацію замість Ctrl+Alt+H. Перезапуск не потрібен.
-- У розділі "Кольори" виберіть готову схему або натисніть на кольоровий квадратик, щоб відкрити вибір кольору. Власну схему можна зберегти під окремою назвою.
-- У розділі "Анімація" змініть швидкість появи й зникнення панелі.
+- "Dictation" (Диктування): choose recognition on this computer or a connection to a server.
+- "Hotkeys" (Гарячі клавіші): set your own combination instead of Ctrl+Alt+H. No restart needed.
+- "Colors" (Кольори): pick a preset or click a color swatch to open the color picker. A custom scheme can be saved under its own name.
+- "Animation" (Анімація): change how fast the panel appears and disappears.
 
-Інструкції для [налаштування NVIDIA та окремого сервера](SPEECH.md).
+See [SPEECH.md](SPEECH.md) for NVIDIA setup and running a standalone server.
 
-Усі дані зберігаються в папці Reword: налаштування — у `config`, журнали — у `logs`, службові файли — у `runtime`. Кожен із двох журналів обмежений 1 МіБ. Налаштування старих версій із папки біля exe переносяться в `config` автоматично.
+All data is stored in the Reword folder: settings in `config`, logs in `logs`, internal files in `runtime`. Each of the two logs is capped at 1 MiB. Settings from older versions stored next to the exe are moved to `config` automatically.
 
-## Для розробників
+## Development
 
-Застосунок написаний на Rust і Slint. `build.ps1` створює `Reword.exe` у корені проєкту. Для збірки з повною оптимізацією використовуйте параметр `-ReleaseBuild`.
+The app is written in Rust and Slint. `build.ps1` produces `Reword.exe` in the project root. Pass `-ReleaseBuild` for a fully optimized build.
 
-Потрібні Git, Rust із Cargo та компілятор C++ для Windows.
+Requires Git, Rust with Cargo and a C++ compiler for Windows.
 
 ```powershell
 git clone https://github.com/mEzye/reword.git
@@ -69,10 +71,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 cargo test --locked --profile fast
 ```
 
-Опис розпізнавання та серверного API міститься в [SPEECH.md](SPEECH.md). Зміни залежностей описані у [vendor/REWORD-PATCHES.md](vendor/REWORD-PATCHES.md).
+Recognition and the server API are described in [SPEECH.md](SPEECH.md). Changes to vendored dependencies are listed in [vendor/REWORD-PATCHES.md](vendor/REWORD-PATCHES.md).
 
-## Ліцензії залежностей
+## Dependency licenses
 
 - [Slint](assets/SLINT-LICENSE.md), Slint Royalty-free Desktop, Mobile, and Web Applications License 2.0.
 - [Lucide](assets/LUCIDE-LICENSE.txt), ISC.
-- Parakeet UK, CC BY 4.0. transcribe.cpp, MIT. [Атрибуція моделі та рушія](assets/PARAKEET-NOTICE.md).
+- Parakeet UK, CC BY 4.0. transcribe.cpp, MIT. [Model and engine attribution](assets/PARAKEET-NOTICE.md).
