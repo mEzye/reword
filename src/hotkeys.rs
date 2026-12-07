@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 pub const DEFAULT: &str = "Ctrl+Alt+H";
 
 pub fn parse(input: &str) -> Result<HotKey, String> {
-    let normalized = input
+    let joined = input
         .split('+')
         .map(|part| match part.trim().to_ascii_lowercase().as_str() {
             "win" | "windows" => "Meta".to_string(),
@@ -12,10 +12,24 @@ pub fn parse(input: &str) -> Result<HotKey, String> {
         })
         .collect::<Vec<_>>()
         .join("+");
-    let shortcut: HotKey = normalized
-        .trim()
-        .parse()
-        .map_err(|error| format!("Не вдалося розібрати комбінацію: {error}"))?;
+    let normalized = joined.trim();
+    let (prefix, key) = normalized.rsplit_once('+').unwrap_or(("", normalized));
+    let shortcut = match named_code(key) {
+        Some(code) => {
+            let modifiers = if prefix.is_empty() {
+                Modifiers::empty()
+            } else {
+                format!("{prefix}+H")
+                    .parse::<HotKey>()
+                    .map_err(|error| format!("Не вдалося розібрати комбінацію: {error}"))?
+                    .mods
+            };
+            HotKey::new(Some(modifiers), code)
+        }
+        None => normalized
+            .parse::<HotKey>()
+            .map_err(|error| format!("Не вдалося розібрати комбінацію: {error}"))?,
+    };
     let modifiers = shortcut.mods;
     if modifiers.is_empty()
         && !matches!(
@@ -51,6 +65,85 @@ pub fn parse(input: &str) -> Result<HotKey, String> {
     #[cfg(windows)]
     windows_release_keys(shortcut)?;
     Ok(shortcut)
+}
+
+/// Keys that the crate's parser does not reliably accept by name; `friendly` names are accepted too.
+fn named_code(name: &str) -> Option<Code> {
+    let code = match name.to_ascii_lowercase().as_str() {
+        "enter" | "return" => Code::Enter,
+        "tab" => Code::Tab,
+        "backspace" => Code::Backspace,
+        "delete" | "del" => Code::Delete,
+        "insert" | "ins" => Code::Insert,
+        "home" => Code::Home,
+        "end" => Code::End,
+        "pageup" | "pgup" => Code::PageUp,
+        "pagedown" | "pgdown" | "pgdn" => Code::PageDown,
+        "up" | "arrowup" => Code::ArrowUp,
+        "down" | "arrowdown" => Code::ArrowDown,
+        "left" | "arrowleft" => Code::ArrowLeft,
+        "right" | "arrowright" => Code::ArrowRight,
+        other => return digit_code(other).or_else(|| cyrillic_code(other)),
+    };
+    Some(code)
+}
+
+/// Key capture reports the typed character, so with the Ukrainian (or Russian)
+/// layout active a letter arrives in Cyrillic. Map it to the physical key.
+fn cyrillic_code(name: &str) -> Option<Code> {
+    let mut chars = name.chars().flat_map(char::to_lowercase);
+    let (Some(letter), None) = (chars.next(), chars.next()) else {
+        return None;
+    };
+    let code = match letter {
+        'й' => Code::KeyQ,
+        'ц' => Code::KeyW,
+        'у' => Code::KeyE,
+        'к' => Code::KeyR,
+        'е' => Code::KeyT,
+        'н' => Code::KeyY,
+        'г' => Code::KeyU,
+        'ш' => Code::KeyI,
+        'щ' => Code::KeyO,
+        'з' => Code::KeyP,
+        'ф' => Code::KeyA,
+        'і' | 'ы' => Code::KeyS,
+        'в' => Code::KeyD,
+        'а' => Code::KeyF,
+        'п' => Code::KeyG,
+        'р' => Code::KeyH,
+        'о' => Code::KeyJ,
+        'л' => Code::KeyK,
+        'д' => Code::KeyL,
+        'я' => Code::KeyZ,
+        'ч' => Code::KeyX,
+        'с' => Code::KeyC,
+        'м' => Code::KeyV,
+        'и' => Code::KeyB,
+        'т' => Code::KeyN,
+        'ь' => Code::KeyM,
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn digit_code(name: &str) -> Option<Code> {
+    const DIGITS: [Code; 10] = [
+        Code::Digit0,
+        Code::Digit1,
+        Code::Digit2,
+        Code::Digit3,
+        Code::Digit4,
+        Code::Digit5,
+        Code::Digit6,
+        Code::Digit7,
+        Code::Digit8,
+        Code::Digit9,
+    ];
+    match name.strip_prefix("digit").unwrap_or(name).as_bytes() {
+        [digit @ b'0'..=b'9'] => Some(DIGITS[usize::from(digit - b'0')]),
+        _ => None,
+    }
 }
 
 pub fn canonical(shortcut: HotKey) -> String {
@@ -138,6 +231,19 @@ pub fn friendly(shortcut: HotKey) -> String {
         Code::F22 => "F22",
         Code::F23 => "F23",
         Code::F24 => "F24",
+        Code::Enter => "Enter",
+        Code::Tab => "Tab",
+        Code::Backspace => "Backspace",
+        Code::Delete => "Delete",
+        Code::Insert => "Insert",
+        Code::Home => "Home",
+        Code::End => "End",
+        Code::PageUp => "PageUp",
+        Code::PageDown => "PageDown",
+        Code::ArrowUp => "Up",
+        Code::ArrowDown => "Down",
+        Code::ArrowLeft => "Left",
+        Code::ArrowRight => "Right",
         _ => return shortcut.to_string().replace('+', " + "),
     };
     parts.push(key.to_string());
@@ -248,6 +354,19 @@ pub fn windows_release_keys(shortcut: HotKey) -> Result<WindowsReleaseKeys, Stri
         Code::F22 => 0x85,
         Code::F23 => 0x86,
         Code::F24 => 0x87,
+        Code::Enter => 0x0D,
+        Code::Tab => 0x09,
+        Code::Backspace => 0x08,
+        Code::Delete => 0x2E,
+        Code::Insert => 0x2D,
+        Code::Home => 0x24,
+        Code::End => 0x23,
+        Code::PageUp => 0x21,
+        Code::PageDown => 0x22,
+        Code::ArrowUp => 0x26,
+        Code::ArrowDown => 0x28,
+        Code::ArrowLeft => 0x25,
+        Code::ArrowRight => 0x27,
         _ => {
             return Err(format!(
                 "Ця клавіша не підтримує визначення відпускання у Windows: {}",
@@ -277,6 +396,26 @@ mod tests {
         assert!(parse("").is_err());
         assert!(parse("Ctrl").is_err());
         assert!(parse("Ctrl++H").is_err());
+        assert!(parse("Ctrl+Alt+").is_err());
+    }
+    #[test]
+    fn parses_named_keys_produced_by_key_capture() {
+        let enter = parse("Ctrl+Alt+Enter").unwrap();
+        assert_eq!(friendly(enter), "Ctrl + Alt + Enter");
+        assert_eq!(parse(&canonical(enter)).unwrap(), enter);
+        assert_eq!(friendly(parse("Ctrl+Shift+Up").unwrap()), "Ctrl + Shift + Up");
+        assert_eq!(friendly(parse("Ctrl+PageDown").unwrap()), "Ctrl + PageDown");
+        assert_eq!(friendly(parse("Ctrl+Shift+3").unwrap()), "Ctrl + Shift + 3");
+        assert_eq!(
+            parse(&canonical(parse("Ctrl+Shift+3").unwrap())).unwrap(),
+            parse("Ctrl+Shift+3").unwrap()
+        );
+        assert_eq!(parse("Ctrl+Alt+Р").unwrap(), parse("Ctrl+Alt+H").unwrap());
+        assert_eq!(parse("Ctrl+Shift+і").unwrap(), parse("Ctrl+Shift+S").unwrap());
+        assert!(parse("Ctrl+Alt+Ї").is_err());
+        assert!(parse("Enter").is_err());
+        assert!(parse("Up").is_err());
+        assert!(parse("Ctrl++Enter").is_err());
         assert!(parse("Ctrl+Alt+").is_err());
     }
     #[test]
@@ -316,6 +455,12 @@ mod tests {
                 .unwrap()
                 .alternatives,
             [vec![0x5B, 0x5C]]
+        );
+        assert_eq!(
+            windows_release_keys(parse("Ctrl+Alt+Enter").unwrap())
+                .unwrap()
+                .required,
+            [0x11, 0x12, 0x0D]
         );
     }
 }
