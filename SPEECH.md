@@ -1,28 +1,30 @@
-# Локальна диктовка та окремий сервер
+# Local dictation and a standalone server
 
-Для розпізнавання Reword використовує transcribe.cpp 0.4.2 і Parakeet UK v3 Q8_0. Python, PyTorch та платні API не потрібні.
+Reword uses transcribe.cpp 0.4.2 and Parakeet UK v3 Q8_0 for recognition. No Python, PyTorch or paid APIs are needed.
 
-## На одному комп'ютері
+The interface is in Ukrainian. Labels below are given in English with the original in parentheses.
 
-Після розпакування архіву Reword або збірки `Reword.exe`:
+## On a single computer
+
+After extracting the Reword archive or building `Reword.exe`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-speech.ps1
 ```
 
-Сценарій завантажує приблизно 740 МБ моделі в `models` і нативний рушій у `speech-runtime`, перевіряючи SHA-256. Завантаження можна продовжити повторним запуском сценарію. Модель за замовчуванням працює на CPU, використовує два потоки й завантажується один раз при старті.
+The script downloads about 740 MB of model files into `models` and the native engine into `speech-runtime`, verifying SHA-256. An interrupted download resumes when the script is run again. By default the model runs on the CPU with two threads and is loaded once at startup.
 
-Запусти Reword. Меню трея **Налаштування…** відкриває режим, обчислення, стан, останній результат і гарячі клавіші. Початкова комбінація — **Ctrl+Alt+H**; її можна змінити без перезапуску в розділі **Гарячі клавіші**. Під час утримання комбінації програма записує мікрофон, розпізнає короткі фрагменти й дописує підтверджені слова в активне поле. Після відпускання завершує останній фрагмент без повторного вставлення вже введеного тексту. Enter не натискається. На Windows, якщо активне вікно змінилося, вставлення для цього запису припиняється; повний результат залишається у полі останнього транскрипту в **Налаштуваннях**. Для введення в консоль адміністратора Reword має працювати з таким самим рівнем прав. Один запис обмежений десятьма хвилинами. Мікрофон відкривається лише на час затискання; у паузі запису немає. Хвилі реагують на рівень мікрофона.
+Start Reword. The tray menu item **Settings…** (**Налаштування…**) shows the mode, compute device, status, last result and hotkeys. The default combination is **Ctrl+Alt+H**; it can be changed without a restart under **Hotkeys** (**Гарячі клавіші**). While the combination is held, the app records the microphone, recognizes short chunks and types confirmed words into the active field. On release it finishes the last chunk without retyping text that was already entered. Enter is never pressed. On Windows, if the active window changes, typing stops for that recording; the full result stays in the last transcript field in **Settings**. To type into an administrator console, Reword must run with the same privileges. A single recording is limited to ten minutes. The microphone is open only while the keys are held; nothing is recorded in between. The waveform follows the microphone level.
 
-## Розпізнавання під час запису
+## Recognition while recording
 
-Parakeet UK v3 — модель для готових фрагментів, тому потокова поведінка реалізована в клієнті. Перший знімок звуку надсилається приблизно через секунду, наступні — кожні 800 мс. Поки рушій зайнятий, проміжні знімки замінюються найновішим; фінальні записи мають окрему обмежену чергу. Старі проміжні результати не накопичуються.
+Parakeet UK v3 is a model for complete segments, so streaming is implemented in the client. The first audio snapshot is sent after about a second, then every 800 ms. While the engine is busy, pending intermediate snapshots are replaced by the newest one; final recordings have a separate bounded queue. Stale intermediate results don't pile up.
 
-Слова дописуються після узгодження двох послідовних гіпотез. Пауза на 600 мс завершує фразу; вже завершені фрази повторно не розпізнаються. Для безперервного мовлення контекст обмежений приблизно вісьмома секундами з вибором тихішої межі наприкінці вікна. Це зменшує затримку на довгих записах, але межі фрагментів можуть впливати на точність.
+Words are typed once two consecutive hypotheses agree. A 600 ms pause ends a phrase; finished phrases are not recognized again. For continuous speech the context is limited to about eight seconds, with the cut placed at a quieter point near the end of the window. This keeps latency down on long recordings, but chunk boundaries can affect accuracy.
 
-Вставлення дописує лише новий підтверджений суфікс і не видаляє текст у сторонньому застосунку. Якщо модель згодом змінить уже введений префікс, автоматичне дописування для цього запису припиняється; уточнений повний текст доступний в останньому транскрипті в **Налаштуваннях**. Цей самий клієнтський механізм працює з локальним рушієм і окремим сервером; HTTP-протокол сервера не змінюється.
+Typing only appends the newly confirmed suffix and never deletes text in another app. If the model later changes a prefix that was already typed, automatic typing stops for that recording; the corrected full text is available in the last transcript in **Settings**. The same client logic works with the local engine and with a standalone server; the server's HTTP protocol is unchanged.
 
-Локальний рушій працює в окремому дочірньому процесі через loopback. Важка компіляція C++ не додається до збірки Reword. UI не чекає моделі чи HTTP-запиту. Процес рушія завершується разом із батьківським процесом, включно з аварійним завершенням батьківського.
+The local engine runs in a separate child process over loopback, so the heavy C++ build is not part of the Reword build. The UI never waits on the model or an HTTP request. The engine process exits together with its parent, including when the parent crashes.
 
 ## CUDA
 
@@ -30,42 +32,42 @@ Parakeet UK v3 — модель для готових фрагментів, то
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-speech.ps1 -Backend cuda
 ```
 
-Після цього вибери **NVIDIA CUDA** у розділі диктування вікна **Налаштування** й натисни **Застосувати**. **Автоматично** запускає GPU в окремому процесі та переходить на CPU при помилці запуску або падінні GPU-обчислень; той самий аудіозапис повторюється без втрати. CPU-режим не ініціалізує Vulkan чи CUDA. Наявність CUDA-ядер сама по собі не гарантує сумісності старої карти з готовою версією CUDA-рушія; фактичний обчислювальний backend показано у стані та журналі.
+Then select **NVIDIA CUDA** in the dictation section of **Settings** and click **Apply** (**Застосувати**). **Automatic** (**Автоматично**) starts the GPU in a separate process and falls back to the CPU if it fails to start or GPU compute crashes; the same recording is retried without loss. CPU mode does not initialize Vulkan or CUDA. Having CUDA cores does not by itself guarantee that an older card is supported by the prebuilt CUDA engine; the backend actually in use is shown in the status and the log.
 
-## Один сервер для кількох комп'ютерів
+## One server for several computers
 
-На комп'ютері з моделлю:
+On the computer with the model:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start-speech-server.ps1 -Listen 0.0.0.0:8178 -Device cpu
 ```
 
-Для CUDA заміни `-Device cpu` на `-Device cuda`; за потреби задай `-Threads 4`. Вікно показує журнал моделі; Ctrl+C зупиняє сервер. Він створює випадковий ключ у `config/speech-server.token`. На клієнтських комп'ютерах у розділі диктування **Налаштувань** вибери **Окремий сервер**, введи адресу на кшталт `http://192.168.1.10:8178` і цей ключ. Клієнтам не потрібні ні модель, ні CUDA. Доступ через брандмауер налаштовується на серверному комп'ютері; Reword не змінює правила самостійно.
+For CUDA, replace `-Device cpu` with `-Device cuda`; add `-Threads 4` if needed. The window shows the model log; Ctrl+C stops the server. It generates a random key in `config/speech-server.token`. On client computers, select **Standalone server** (**Окремий сервер**) in the dictation section of **Settings**, then enter an address such as `http://192.168.1.10:8178` and that key. Clients need neither the model nor CUDA. Firewall access is configured on the server computer; Reword does not change firewall rules itself.
 
-Кілька комп'ютерів можуть надсилати записи: одна завантажена модель обробляє їх по черзі. Зовнішній сервер працює, доки не закрити його консоль; локальний дочірній сервер належить своєму клієнту. За межами довіреної локальної мережі використовуй HTTPS через reverse proxy або VPN.
+Several computers can send recordings, and the single loaded model processes them in turn. A standalone server runs until its console is closed; a local child server belongs to its client. Outside a trusted local network, use HTTPS through a reverse proxy or a VPN.
 
-## Конфіг і перевірка
+## Configuration and testing
 
-Журнали програми та моделі зберігаються у `logs/app.log` і `logs/speech.log` всередині папки Reword. Кожен обмежений приблизно 1 МіБ.
+App and model logs are stored in `logs/app.log` and `logs/speech.log` inside the Reword folder. Each is capped at about 1 MiB.
 
-`config/speech.ini` зберігає режим і адресу. Серверний ключ не потрапляє в Git, звук у файли не зберігається. Віддаленому серверу надсилається PCM16 WAV, 16 кГц, моно; обробка звуку виконується через WASAPI/CPAL і FFT-ресемплер Rubato.
+`config/speech.ini` stores the mode and the address. The server key is kept out of Git, and audio is never written to files. A remote server receives PCM16 WAV, 16 kHz, mono; audio is captured through WASAPI/CPAL and resampled with the Rubato FFT resampler.
 
-Для перевірки без мікрофона передай готовий WAV такого формату:
+To test without a microphone, pass a WAV file in that format:
 
 ```powershell
 .\Reword.exe --transcribe-file=D:\audio\test.wav --output=D:\audio\result.json
 ```
 
-Результат містить текст і час, включно з першим запуском моделі. `GET /health` і `POST /transcribe` приймають `Authorization: Bearer <ключ>`; POST містить сирий WAV у тілі й повертає JSON `text`, `backend`, `elapsed_seconds`. Це протокол Reword, а не OpenAI multipart API.
+The result contains the text and the timing, including the first model load. `GET /health` and `POST /transcribe` accept `Authorization: Bearer <key>`; the POST body is a raw WAV and the response is JSON with `text`, `backend` and `elapsed_seconds`. This is Reword's own protocol, not the OpenAI multipart API.
 
-Windows є поточним середовищем перевірки. Код аудіо, HTTP і вводу тексту використовує бібліотеки для кількох ОС; для macOS/Linux потрібно окремо підготувати нативну бібліотеку, задати `REWORD_SPEECH_RUNTIME` та перевірити дозволи мікрофона/вводу. `REWORD_SPEECH_MODEL` дозволяє задати шлях до GGUF. Пакування й вставлення на цих ОС тут ще не перевірені.
+Windows is the currently tested platform. The audio, HTTP and text input code uses cross-platform libraries; macOS and Linux need a separately built native library, `REWORD_SPEECH_RUNTIME` set, and microphone and input permissions checked. `REWORD_SPEECH_MODEL` sets a custom path to the GGUF model. Packaging and typing on those platforms have not been tested yet.
 
-Атрибуція моделі й рушія: [PARAKEET-NOTICE.md](assets/PARAKEET-NOTICE.md).
+Model and engine attribution: [PARAKEET-NOTICE.md](assets/PARAKEET-NOTICE.md).
 
-## Перевірка першої інтеграції
+## First integration test
 
-На поточному i3-6006U тестовий український WAV на 5,8 с розпізнано як «Проста перевірка розпізнавання мови». Перший повний локальний запит із запуском моделі зайняв близько 4 с. Перевірено два запити до спільного CPU-сервера, клієнтський режим окремого сервера, відмову без ключа (401), відмову для некоректного WAV (400), формат WAV і антиаліасинг ресемплера.
+On an i3-6006U, a 5.8 s Ukrainian test WAV was recognized as «Проста перевірка розпізнавання мови» ("A simple speech recognition test"). The first full local request, including model startup, took about 4 s. Also tested: two requests to a shared CPU server, client mode with a standalone server, rejection without a key (401), rejection of a malformed WAV (400), the WAV format and resampler anti-aliasing.
 
-Готовий CUDA backend 0.4.2 не містить сумісних обчислювальних ядер для перевіреної GeForce 940MX (`sm_50`) і падає на обчисленні. Власна збірка через `build-cuda-sm50.ps1` розпізнала той самий WAV через CUDA0 за 2,99 і 2,09 с у двох послідовних запитах. Автоматичний перехід на CPU також перевірений з несумісним готовим рушієм. Це не вимірювання якості на великому корпусі й не гарантія затримки для інших записів.
+The prebuilt CUDA backend 0.4.2 has no compatible compute kernels for the tested GeForce 940MX (`sm_50`) and crashes during compute. A custom build made with `build-cuda-sm50.ps1` recognized the same WAV on CUDA0 in 2.99 s and 2.09 s over two consecutive requests. Automatic fallback to the CPU was also tested with the incompatible prebuilt engine. This is not a quality measurement on a large corpus and does not guarantee latency for other recordings.
 
-Для 940MX готується окрема збірка `ggml-cuda.dll` із transcribe.cpp 0.4.2, CUDA 12.8 і `CMAKE_CUDA_ARCHITECTURES=50`. Сценарій `build-cuda-sm50.ps1` використовує портативні інструменти в `D:\Tools`, показує прогрес і пише `target\cuda-sm50\build.log`. Він не замінює робочий DLL автоматично: новий backend потрібно спочатку перевірити розпізнаванням на карті. Наявність зібраного DLL сама по собі ще не підтверджує сумісність.
+For the 940MX, a separate `ggml-cuda.dll` is built from transcribe.cpp 0.4.2 with CUDA 12.8 and `CMAKE_CUDA_ARCHITECTURES=50`. The `build-cuda-sm50.ps1` script uses portable tools in `D:\Tools`, shows progress and writes `target\cuda-sm50\build.log`. It does not replace the working DLL automatically: the new backend has to be verified by running recognition on the card first. A built DLL alone does not confirm compatibility.
