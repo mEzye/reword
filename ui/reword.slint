@@ -84,6 +84,121 @@ component CommitField inherits LineEdit {
     }
 }
 
+component HotkeyField inherits HorizontalBox {
+    in property <string> text;
+    in-out property <bool> recording: false;
+    callback capturing-changed(bool);
+    callback captured(string);
+    padding: 0px;
+    spacing: 8px;
+    function set-recording(value: bool) {
+        root.recording = value;
+        root.capturing-changed(value);
+        if (value) { scope.focus(); }
+    }
+    function key-name(key-text: string) -> string {
+        if (key-text == " ") { return "Space"; }
+        if (key-text == Key.Return) { return "Enter"; }
+        if (key-text == Key.Tab) { return "Tab"; }
+        if (key-text == Key.Backspace) { return "Backspace"; }
+        if (key-text == Key.Delete) { return "Delete"; }
+        if (key-text == Key.Insert) { return "Insert"; }
+        if (key-text == Key.Home) { return "Home"; }
+        if (key-text == Key.End) { return "End"; }
+        if (key-text == Key.PageUp) { return "PageUp"; }
+        if (key-text == Key.PageDown) { return "PageDown"; }
+        if (key-text == Key.UpArrow) { return "Up"; }
+        if (key-text == Key.DownArrow) { return "Down"; }
+        if (key-text == Key.LeftArrow) { return "Left"; }
+        if (key-text == Key.RightArrow) { return "Right"; }
+        if (key-text == Key.F1) { return "F1"; }
+        if (key-text == Key.F2) { return "F2"; }
+        if (key-text == Key.F3) { return "F3"; }
+        if (key-text == Key.F4) { return "F4"; }
+        if (key-text == Key.F5) { return "F5"; }
+        if (key-text == Key.F6) { return "F6"; }
+        if (key-text == Key.F7) { return "F7"; }
+        if (key-text == Key.F8) { return "F8"; }
+        if (key-text == Key.F9) { return "F9"; }
+        if (key-text == Key.F10) { return "F10"; }
+        if (key-text == Key.F11) { return "F11"; }
+        if (key-text == Key.F12) { return "F12"; }
+        if (key-text == Key.F13) { return "F13"; }
+        if (key-text == Key.F14) { return "F14"; }
+        if (key-text == Key.F15) { return "F15"; }
+        if (key-text == Key.F16) { return "F16"; }
+        if (key-text == Key.F17) { return "F17"; }
+        if (key-text == Key.F18) { return "F18"; }
+        if (key-text == Key.F19) { return "F19"; }
+        if (key-text == Key.F20) { return "F20"; }
+        if (key-text == Key.F21) { return "F21"; }
+        if (key-text == Key.F22) { return "F22"; }
+        if (key-text == Key.F23) { return "F23"; }
+        if (key-text == Key.F24) { return "F24"; }
+        if (key-text == "0") { return "0"; }
+        if (key-text == "1") { return "1"; }
+        if (key-text == "2") { return "2"; }
+        if (key-text == "3") { return "3"; }
+        if (key-text == "4") { return "4"; }
+        if (key-text == "5") { return "5"; }
+        if (key-text == "6") { return "6"; }
+        if (key-text == "7") { return "7"; }
+        if (key-text == "8") { return "8"; }
+        if (key-text == "9") { return "9"; }
+        // Letters: Slint reports the typed character, so uppercase it for the hotkey parser.
+        if (key-text.to-uppercase() != key-text.to-lowercase()) { return key-text.to-uppercase(); }
+        return "";
+    }
+    function combo(ctrl: bool, alt: bool, shift: bool, win: bool, name: string) -> string {
+        return (ctrl ? "Ctrl+" : "") + (alt ? "Alt+" : "") + (shift ? "Shift+" : "") + (win ? "Win+" : "") + name;
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+        border-radius: 6px;
+        background: #26292d;
+        border-width: 1px;
+        border-color: root.recording ? #ffb482 : #ffffff16;
+        Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            text: root.recording ? "Натисніть комбінацію…" : root.text;
+            color: root.recording ? #ffb482 : #ededed;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        TouchArea { clicked => { root.set-recording(true); } }
+        scope := FocusScope {
+            key-pressed(event) => {
+                if (!root.recording) { return reject; }
+                // Modifier-only presses and unknown keys keep waiting.
+                if (event.text == Key.Escape) { root.set-recording(false); return accept; }
+                if (root.key-name(event.text) == "") { return accept; }
+                root.set-recording(false);
+                root.captured(root.combo(event.modifiers.control, event.modifiers.alt, event.modifiers.shift, event.modifiers.meta, root.key-name(event.text)));
+                return accept;
+            }
+            changed has-focus => {
+                if (!self.has-focus && root.recording) { root.set-recording(false); }
+            }
+        }
+    }
+    Rectangle {
+        width: 104px;
+        border-radius: 6px;
+        background: button-touch.has-hover ? #33373c : #2a2e33;
+        border-width: 1px;
+        border-color: #ffffff16;
+        Text {
+            text: root.recording ? "Скасувати" : "Змінити";
+            color: #ededed;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        button-touch := TouchArea { clicked => { root.set-recording(!root.recording); } }
+    }
+}
+
 component ColorSwatch inherits Rectangle {
     in property <color> swatch-color;
     in property <string> label;
@@ -130,6 +245,7 @@ export component Preferences inherits Window {
     in-out property <int> voice-threads: 4;
     in-out property <string> hotkey-text: "Ctrl + Alt + H";
     in-out property <string> hotkey-message;
+    in-out property <bool> hotkey-recording;
     in-out property <int> picker-target: 0;
     in-out property <float> picker-hue: 0;
     in-out property <float> picker-saturation: 0;
@@ -152,6 +268,7 @@ export component Preferences inherits Window {
     callback apply(string, string);
     callback apply-voice(int, int, string, string, int);
     callback apply-hotkey(string);
+    callback hotkey-capture(bool);
     callback preview();
     callback preset(int);
     callback speed-changed(float, float, float);
@@ -273,8 +390,13 @@ export component Preferences inherits Window {
                         Text { text: "Гарячі клавіші"; color: #ededed; font-size: 16px; height: 24px; }
                         HorizontalBox { height: 36px; padding: 0px; spacing: 8px;
                             Text { text: "Диктування"; color: #a6a6ac; width: 112px; vertical-alignment: center; }
-                            CommitField { text <=> root.hotkey-text; horizontal-stretch: 1; commit(value) => { root.apply-hotkey(value); } leave => { focus-sink.focus(); } }
-                            Button { text: "Змінити"; clicked => { root.apply-hotkey(root.hotkey-text); } }
+                            HotkeyField {
+                                horizontal-stretch: 1;
+                                text: root.hotkey-text;
+                                recording <=> root.hotkey-recording;
+                                capturing-changed(capturing) => { root.hotkey-capture(capturing); }
+                                captured(value) => { root.apply-hotkey(value); }
+                            }
                         }
                         Text { text: root.hotkey-message; color: #ffb482; wrap: word-wrap; min-height: 20px; }
                     }

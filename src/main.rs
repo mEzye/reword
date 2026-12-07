@@ -387,6 +387,30 @@ impl App {
         self.preferences
             .set_hotkey_message("Гарячу клавішу збережено".into());
     }
+    /// The global hotkey is consumed system-wide, so it is released while the
+    /// preferences window captures a new combination and restored afterwards.
+    fn set_hotkey_capture(&self, capturing: bool) {
+        let manager = self.hotkey_manager.borrow();
+        let Some(manager) = manager.as_ref() else {
+            return;
+        };
+        let current = self.current_hotkey.get();
+        if capturing {
+            if self.hotkey_registered.get() {
+                match manager.unregister(current) {
+                    Ok(()) => self.hotkey_registered.set(false),
+                    Err(error) => self.log(&format!("Could not pause hotkey: {error}")),
+                }
+            }
+        } else if !self.hotkey_registered.get() {
+            match manager.register(current) {
+                Ok(()) => self.hotkey_registered.set(true),
+                Err(error) => self.preferences.set_hotkey_message(
+                    format!("Комбінацію не зареєстровано: {error}").into(),
+                ),
+            }
+        }
+    }
     fn set_speeds(&self, speeds: speeds::Speeds) {
         self.speeds.set(speeds);
         self.preferences.set_open_speed(speeds.entrance);
@@ -820,6 +844,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(app) = weak.upgrade() {
             app.apply_hotkey(&input);
         }
+    });
+    let weak = Rc::downgrade(&app);
+    app.preferences.on_hotkey_capture(move |capturing| {
+        if let Some(app) = weak.upgrade() {
+            app.set_hotkey_capture(capturing);
+        }
+    });
+    // Closing the window mid-capture does not reliably drop focus, so restore
+    // the paused global hotkey here instead of leaving dictation without one.
+    let weak = Rc::downgrade(&app);
+    app.preferences.window().on_close_requested(move || {
+        if let Some(app) = weak.upgrade() {
+            if app.preferences.get_hotkey_recording() {
+                app.preferences.set_hotkey_recording(false);
+                app.set_hotkey_capture(false);
+            }
+        }
+        slint::CloseRequestResponse::HideWindow
     });
     let about_weak = about.as_weak();
     tray.on_about(move || {
